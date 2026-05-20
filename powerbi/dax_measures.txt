@@ -1,0 +1,161 @@
+# Power BI – DAX Measures Reference
+# Loan Portfolio Analytics Dashboard
+# ============================================================
+# Copy these measures into Power BI Desktop → New Measure.
+# All measures reference LoanData as the main table and
+# DateTable as the time-intelligence table.
+
+# ── CORE KPIs ──────────────────────────────────────────────────────────────────
+
+Total Loan Applications =
+    COUNTROWS(LoanData)
+
+Total Funded Amount =
+    SUM(LoanData[FundedAmount])
+
+Total Amount Received =
+    SUM(LoanData[AmountReceived])
+
+Outstanding Balance =
+    [Total Funded Amount] - [Total Amount Received]
+
+Average Interest Rate =
+    AVERAGE(LoanData[InterestRate])
+
+Average DTI =
+    AVERAGE(LoanData[DebtToIncomeRatio])
+
+# ── LOAN STATUS ─────────────────────────────────────────────────────────────────
+
+Good Loan Applications =
+    CALCULATE(
+        COUNTROWS(LoanData),
+        LoanData[LoanStatus] = "Good"
+    )
+
+Bad Loan Applications =
+    CALCULATE(
+        COUNTROWS(LoanData),
+        LoanData[LoanStatus] IN {"Bad", "Defaulted"}
+    )
+
+Good Loan % =
+    DIVIDE([Good Loan Applications], [Total Loan Applications], 0)
+
+Good Loan Funded Amount =
+    CALCULATE(
+        SUM(LoanData[FundedAmount]),
+        LoanData[LoanStatus] = "Good"
+    )
+
+Bad Loan Funded Amount =
+    CALCULATE(
+        SUM(LoanData[FundedAmount]),
+        LoanData[LoanStatus] IN {"Bad", "Defaulted"}
+    )
+
+# ── MTD METRICS ────────────────────────────────────────────────────────────────
+
+MTD Funded Amount =
+    CALCULATE(
+        SUM(LoanData[FundedAmount]),
+        DATESMTD(DateTable[Date])
+    )
+
+MTD Amount Received =
+    CALCULATE(
+        SUM(LoanData[AmountReceived]),
+        DATESMTD(DateTable[Date])
+    )
+
+MTD Total Applications =
+    CALCULATE(
+        COUNTROWS(LoanData),
+        DATESMTD(DateTable[Date])
+    )
+
+# ── PREVIOUS MONTH (MoM) ───────────────────────────────────────────────────────
+
+PMTD Funded Amount =
+    CALCULATE(
+        SUM(LoanData[FundedAmount]),
+        DATESMTD(PREVIOUSMONTH(DateTable[Date]))
+    )
+
+PMTD Total Applications =
+    CALCULATE(
+        COUNTROWS(LoanData),
+        DATESMTD(PREVIOUSMONTH(DateTable[Date]))
+    )
+
+MoM Funded Amount Change =
+    [MTD Funded Amount] - [PMTD Funded Amount]
+
+MoM Funded Amount % Change =
+    DIVIDE([MoM Funded Amount Change], [PMTD Funded Amount], 0)
+
+MoM Applications % Change =
+    DIVIDE(
+        [MTD Total Applications] - [PMTD Total Applications],
+        [PMTD Total Applications],
+        0
+    )
+
+# ── YTD METRICS ────────────────────────────────────────────────────────────────
+
+YTD Funded Amount =
+    CALCULATE(
+        SUM(LoanData[FundedAmount]),
+        DATESYTD(DateTable[Date])
+    )
+
+YTD Amount Received =
+    CALCULATE(
+        SUM(LoanData[AmountReceived]),
+        DATESYTD(DateTable[Date])
+    )
+
+YTD Total Applications =
+    CALCULATE(
+        COUNTROWS(LoanData),
+        DATESYTD(DateTable[Date])
+    )
+
+# ── REPAYMENT RATE ─────────────────────────────────────────────────────────────
+
+Repayment Rate =
+    DIVIDE([Total Amount Received], [Total Funded Amount], 0)
+
+Default Rate =
+    DIVIDE(
+        CALCULATE(COUNTROWS(LoanData), LoanData[LoanStatus] = "Defaulted"),
+        [Total Loan Applications],
+        0
+    )
+
+# ── AVERAGE LOAN METRICS ───────────────────────────────────────────────────────
+
+Avg Loan Amount =
+    AVERAGE(LoanData[LoanAmount])
+
+Avg Funded Amount =
+    AVERAGE(LoanData[FundedAmount])
+
+# ── DATE TABLE (create in Power Query) ────────────────────────────────────────
+# Paste into Power Query Advanced Editor as a new blank query named "DateTable":
+#
+# let
+#     StartDate = #date(2021, 1, 1),
+#     EndDate   = #date(2023, 12, 31),
+#     DateList  = List.Dates(StartDate, Duration.Days(EndDate - StartDate) + 1, #duration(1,0,0,0)),
+#     DateTable = Table.FromList(DateList, Splitter.SplitByNothing(), {"Date"}),
+#     TypedDate = Table.TransformColumnTypes(DateTable, {{"Date", type date}}),
+#     WithYear  = Table.AddColumn(TypedDate, "Year",      each Date.Year([Date]),      Int64.Type),
+#     WithQtr   = Table.AddColumn(WithYear,  "Quarter",   each Date.QuarterOfYear([Date]), Int64.Type),
+#     WithMonth = Table.AddColumn(WithQtr,   "Month",     each Date.Month([Date]),     Int64.Type),
+#     WithMName = Table.AddColumn(WithMonth, "MonthName", each Date.ToText([Date], "MMMM"), type text),
+#     WithMYr   = Table.AddColumn(WithMName, "MonthYear", each Date.ToText([Date], "MMM yyyy"), type text),
+#     WithWk    = Table.AddColumn(WithMYr,   "WeekOfYear",each Date.WeekOfYear([Date]), Int64.Type),
+#     WithDay   = Table.AddColumn(WithWk,    "DayOfWeek", each Date.DayOfWeek([Date]), Int64.Type)
+# in
+#     WithDay
